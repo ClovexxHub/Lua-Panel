@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roblox Control Panel</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #1a1a2e; color: #fff; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { text-align: center; }
+        .players-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 20px; }
+        .player-card { background: #16213e; border-radius: 10px; padding: 15px; text-align: center; }
+        .player-card h3 { margin: 0 0 10px; }
+        .commands button { margin: 3px; padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; }
+        .btn-kick { background: #e94560; color: white; }
+        .btn-crash { background: #ff6b6b; color: white; }
+        .btn-fps { background: #4ecca3; color: black; }
+        .btn-lag { background: #f9a825; color: black; }
+        .online { color: #4ecca3; }
+        #loader-code { background: #0f3460; padding: 10px; border-radius: 5px; word-break: break-all; margin-top: 20px; }
+        .copy-btn { background: #4ecca3; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 Roblox Control Panel</h1>
+        <div style="text-align: center; margin-bottom: 20px;">
+            <button onclick="fetchPlayers()" style="padding: 10px 20px;">Обновить список</button>
+            <button onclick="copyLoader()" class="copy-btn">📋 Copy Loader</button>
+        </div>
+        <div id="players-container" class="players-grid"></div>
+        <div id="loader-code">
+            <strong>Скопируйте этот код в executor:</strong><br>
+            <code id="loader-text">loadstring(game:HttpGet("https://YOUR_SERVER_URL/loader.lua"))()</code>
+            <button onclick="copyLoader()" class="copy-btn" style="margin-left:10px;">Копировать</button>
+        </div>
+    </div>
+
+    <script>
+        // Если запускаете локально, замените на "http://localhost:3000"
+        // Если на хостинге, укажите ваш домен
+        const BASE_URL = window.location.origin; 
+
+        async function fetchPlayers() {
+            try {
+                const res = await fetch('/api/players');
+                const players = await res.json();
+                const container = document.getElementById('players-container');
+                container.innerHTML = '';
+                if (Object.keys(players).length === 0) {
+                    container.innerHTML = '<p style="text-align:center;">Нет активных игроков</p>';
+                }
+                for (const [id, data] of Object.entries(players)) {
+                    const card = document.createElement('div');
+                    card.className = 'player-card';
+                    card.innerHTML = `
+                        <h3>${data.username || id}</h3>
+                        <p class="online">🟢 Онлайн</p>
+                        <div class="commands">
+                            <button class="btn-kick" onclick="sendCommand('${id}', 'kick', true)">Kick</button>
+                            <button class="btn-crash" onclick="sendCommand('${id}', 'crash', true)">Crash</button>
+                            <button class="btn-fps" onclick="sendCommand('${id}', 'fps_limit', 30)">FPS 30</button>
+                            <button class="btn-fps" onclick="sendCommand('${id}', 'fps_limit', 0)">FPS off</button>
+                            <button class="btn-lag" onclick="sendCommand('${id}', 'lag', 200)">Lag 200ms</button>
+                            <button class="btn-lag" onclick="sendCommand('${id}', 'lag', 0)">Lag off</button>
+                        </div>
+                    `;
+                    container.appendChild(card);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function sendCommand(userId, command, value) {
+            try {
+                await fetch('/api/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, command, value })
+                });
+                alert(`Команда ${command} отправлена игроку ${userId}`);
+            } catch (e) {
+                alert('Ошибка отправки команды');
+            }
+        }
+
+        function copyLoader() {
+            const text = document.getElementById('loader-text').innerText;
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Скопировано!');
+            });
+        }
+
+        // Автообновление каждые 5 секунд
+        fetchPlayers();
+        setInterval(fetchPlayers, 5000);
+    </script>
+</body>
+</html>
